@@ -1,0 +1,50 @@
+# Codemagic build for the Kanveraw Farms customer app (Capacitor 9, Android).
+#
+# One-time setup in Codemagic:
+#   Settings → codemagic.yaml settings → Code signing identities → Android keystores → Add:
+#     file: upload-keystore.jks (Documents\KanverawFarms-Android-Keys), alias: upload,
+#     keystore and key password: from README.txt in that folder,
+#     reference name: kanveraw_upload
+#
+# Start a build: Codemagic → app-code → Start new build → workflow "Android: APK + Play Store bundle".
+# Both files are signed with the upload key, whose SHA-1/SHA-256 are registered in Firebase,
+# so the phone login works in both.
+
+workflows:
+  android-release:
+    name: "Android: APK + Play Store bundle"
+    instance_type: mac_mini_m2 # included in the free 250 minutes a month
+    max_build_duration: 60
+    environment:
+      node: 24
+      java: 21
+      android_signing:
+        - kanveraw_upload
+    scripts:
+      - name: Point Gradle at the Android SDK
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android/local.properties"
+      - name: Signing details for Gradle (from the Codemagic keystore)
+        script: |
+          cat > "$CM_BUILD_DIR/android/keystore.properties" <<EOF
+          storeFile=$CM_KEYSTORE_PATH
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          keyPassword=$CM_KEY_PASSWORD
+          EOF
+      - name: Install packages
+        script: npm ci
+      - name: Copy the app screens into the Android project
+        script: npx cap sync android
+      - name: Build signed APK and Play Store bundle
+        script: |
+          # every build gets a higher version code than the last (Google Play requires it)
+          export APP_VERSION_CODE=$BUILD_NUMBER
+          echo "versionCode $APP_VERSION_CODE"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease
+    artifacts:
+      - android/app/build/outputs/apk/release/*.apk
+      - android/app/build/outputs/bundle/release/*.aab
+      - android/app/build/outputs/mapping/release/mapping.txt

@@ -56,11 +56,23 @@ keyPassword=...
 Keep the keystore and its password backed up outside git. Google Play keeps the real app-signing key
 (Play App Signing); if the upload key is lost, Google can reset it.
 
+## Building on Codemagic
+
+`codemagic.yaml` builds a signed APK (to install on phones) and the Play Store bundle (`.aab`).
+
+1. One time: Codemagic → Settings → codemagic.yaml settings → Code signing identities → Android keystores →
+   upload `upload-keystore.jks`, alias `upload`, both passwords, reference name `kanveraw_upload`.
+2. Codemagic → app-code → Start new build → "Android: APK + Play Store bundle".
+3. Download the `.apk` / `.aab` from the build page.
+
+The version code is Codemagic's build number, so each build can be uploaded to Play.
+
 ## New version
 
-1. Raise `versionCode` (+1 every upload) and `versionName` in `android/app/build.gradle`,
-   and `VERSION` in `src/app/app.js`.
-2. `npm run bundle`, then upload the `.aab` in Play Console.
+1. Raise `versionName` in `android/app/build.gradle` and `VERSION` in `src/app/app.js`.
+   (Codemagic sets the version code. For a local release build, set `APP_VERSION_CODE` higher than the
+   last upload first, e.g. `export APP_VERSION_CODE=12`.)
+2. Build on Codemagic (or `npm run bundle`), then upload the `.aab` in Play Console.
 
 ## Firebase (SMS login)
 
