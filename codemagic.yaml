@@ -26,11 +26,13 @@ workflows:
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android/local.properties"
       - name: Signing details for Gradle (from the Codemagic keystore)
         script: |
+          # The upload keystore is PKCS12: its key password is always the keystore password,
+          # so the keystore password is used for both (the separate key password field is not needed).
           cat > "$CM_BUILD_DIR/android/keystore.properties" <<EOF
           storeFile=$CM_KEYSTORE_PATH
           storePassword=$CM_KEYSTORE_PASSWORD
           keyAlias=$CM_KEY_ALIAS
-          keyPassword=$CM_KEY_PASSWORD
+          keyPassword=$CM_KEYSTORE_PASSWORD
           EOF
       - name: Install packages
         script: npm ci
