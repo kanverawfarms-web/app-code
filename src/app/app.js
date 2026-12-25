@@ -16,14 +16,15 @@
   // test builds point the app at another server (never set in the real app)
   if (window.KF_APP_CONFIG) Object.assign(CONFIG, window.KF_APP_CONFIG);
 
+  // the same products, photos and words as the website
   var PRODUCTS = [
-    { name: "Buffalo Milk", img: "buffalo-milk", price: "₹90 / litre", milk: true },
-    { name: "Fresh Pot Curd", img: "pot-curd", price: "₹110 / kg" },
-    { name: "Malai Paneer", img: "malai-paneer", price: "₹550 / kg" },
-    { name: "Bilona Ghee", img: "bilona-ghee", price: "₹1,200 / kg" },
-    { name: "Junnu", img: "junnu", price: "Ask for price" },
-    { name: "Millet Biscuits", img: "millet-biscuits", price: "Ask for price" },
-    { name: "Badam Milk", img: "badam-milk", price: "Ask for price" }
+    { name: "Buffalo Milk", img: "buffalo-milk", price: "₹90 / litre", milk: true, bg: "#E3F0F7", tag: "Best seller", red: true, desc: "Rich, creamy milk from our own buffaloes. Good for tea, sweets and thick curd." },
+    { name: "Fresh Pot Curd", img: "pot-curd", price: "₹110 / kg", bg: "#FBE6DF", tag: "Clay pot", desc: "Thick curd set overnight in clay pots from whole buffalo milk with natural cultures." },
+    { name: "Malai Paneer", img: "malai-paneer", price: "₹550 / kg", bg: "#FFF8E6", tag: "Fresh daily", red: true, desc: "Soft paneer made every morning from full-cream milk. No starch, no fillers." },
+    { name: "Bilona Ghee", img: "bilona-ghee", price: "₹1,200 / kg", bg: "#FFF0C7", tag: "Bilona method", desc: "Curd is hand-churned into butter, then slow-cooked into golden, grainy ghee." },
+    { name: "Junnu", img: "junnu", price: "Ask for price", bg: "#FFF3D6", desc: "Traditional junnu, steamed with jaggery and a pinch of pepper and cardamom." },
+    { name: "Millet Biscuits", img: "millet-biscuits", price: "Ask for price", bg: "#F3EBDD", desc: "Wholesome biscuits made with millets and our own ghee." },
+    { name: "Badam Milk", img: "badam-milk", price: "Ask for price", bg: "#F6E8D2", desc: "Chilled milk with ground almonds, saffron and cardamom." }
   ];
   var OUTLETS = { padmashali: "Padmashali Township, Kapra", asrao: "A.S. Rao Nagar" };
 
@@ -183,33 +184,84 @@
   }
 
   /* ==========================================================
-     LOGIN (phone + SMS code)
+     WELCOME, SIGN UP, SIGN IN (phone + SMS code)
+     Sign up: details first, then the SMS code, then the account is made.
+     Sign in: number, then the code. Firebase keeps the login on the phone,
+     so the app opens signed in until the customer logs out.
      ========================================================== */
-  var phoneForm = $("#phoneForm"), codeForm = $("#codeForm"), loginPhone = "", resendTimer;
+  var signupForm = $("#signupForm"), phoneForm = $("#phoneForm"), codeForm = $("#codeForm");
+  var loginPhone = "", pending = null, finishing = false, resendTimer;
+  var authBack = "welcome"; // where "Change number" goes back to
+  function showAuth(view) {
+    $("#welcome").hidden = view !== "welcome";
+    signupForm.hidden = view !== "signup";
+    phoneForm.hidden = view !== "signin";
+    codeForm.hidden = view !== "code";
+    $(".auth").classList.toggle("is-form", view !== "welcome");
+    ["#signupErr", "#phoneErr", "#codeErr"].forEach(function (s) { $(s).textContent = ""; });
+    window.scrollTo(0, 0);
+  }
+  function setSignupMode(finish, note) {
+    finishing = finish;
+    var ph = signupForm.elements.phone;
+    ph.disabled = finish;
+    if (finish) ph.value = loginPhone;
+    $("#signupTitle").textContent = finish ? "Complete your sign-up" : "Create your account";
+    $("#signupBtn").textContent = finish ? "Create account" : "Sign up";
+    $("#signupNote").hidden = !note; $("#signupNote").textContent = note || "";
+    $("#signupSwitch").hidden = finish; $("#signupOut").hidden = !finish;
+    $('[data-auth="welcome"]', signupForm).hidden = finish;
+  }
   function showLogin() {
     stopLive();
     S = { list: [], cid: null, sum: null, channel: null };
-    phoneForm.hidden = false; codeForm.hidden = true;
-    phoneForm.reset(); codeForm.reset();
-    $("#phoneErr").textContent = ""; $("#codeErr").textContent = "";
+    pending = null; loginPhone = "";
+    history.replaceState(null, "", "#home"); // the next sign-in opens the home screen
+    [signupForm, phoneForm, codeForm].forEach(function (f) { f.reset(); });
+    setSignupMode(false);
+    showAuth("welcome");
     screen("sLogin");
   }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-auth]");
+    if (!b || !$("#sLogin").classList.contains("is-on")) return;
+    var v = b.dataset.auth;
+    if (v === "signup") setSignupMode(false);
+    showAuth(v);
+    var first = v === "signup" ? signupForm.elements.name : v === "signin" ? phoneForm.elements.phone : null;
+    if (first) first.focus();
+  });
+  var tenDigits = function (v) { var d = String(v || "").replace(/\D/g, ""); if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2); return d; };
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   function startResend() {
     var n = 60, b = $("#resendCode");
-    b.disabled = true;
-    clearInterval(resendTimer);
-    (function tick() {
+    var tick = function () {
       b.textContent = n > 0 ? "Resend code in " + n + "s" : "Resend code";
-      if (n-- <= 0) { b.disabled = false; clearInterval(resendTimer); }
-    })();
-    resendTimer = setInterval(function () {
-      b.textContent = n > 0 ? "Resend code in " + n + "s" : "Resend code";
-      if (n-- <= 0) { b.disabled = false; clearInterval(resendTimer); }
-    }, 1000);
+      b.disabled = n > 0;
+      if (n-- <= 0) clearInterval(resendTimer);
+    };
+    clearInterval(resendTimer); tick();
+    resendTimer = setInterval(tick, 1000);
   }
   function sendCode(resend) {
     if (!Auth) return Promise.reject(new Error("Login is being set up. Please try again later."));
     return Auth.send("+91" + loginPhone, resend);
+  }
+  // send the SMS, then show the code box (or log straight in when Android read the SMS itself)
+  function askForCode(btn, label, errBox, back) {
+    btn.disabled = true; btn.textContent = "Sending code…";
+    return sendCode().then(function (how) {
+      if (how === "done") { autoLogin(); return; }
+      authBack = back;
+      showAuth("code");
+      $("#codePhone").textContent = "+91 " + loginPhone.slice(0, 5) + " " + loginPhone.slice(5);
+      codeForm.elements.code.value = "";
+      codeForm.elements.code.focus();
+      startResend();
+    }).catch(function (e) {
+      errBox.textContent = sayError(e);
+    }).then(function () { btn.disabled = false; btn.textContent = label; });
   }
   // Android can confirm the number by itself (reads the SMS): log straight in
   var loggingIn = false;
@@ -219,24 +271,38 @@
     afterLogin().catch(fail).then(function () { loggingIn = false; });
   };
   if (Auth) Auth.onAuto(autoLogin);
+
+  // Sign up: check the details, then verify the number
+  signupForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = signupForm.elements, err = $("#signupErr"), btn = $("#signupBtn");
+    var d = {
+      name: f.name.value.trim(), phone: finishing ? loginPhone : tenDigits(f.phone.value),
+      email: f.email.value.trim(), address: f.address.value.trim(), branch: f.branch.value
+    };
+    err.textContent = "";
+    if (d.name.length < 2) { err.textContent = "Enter your full name."; f.name.focus(); return; }
+    if (!finishing && !/^[6-9]\d{9}$/.test(d.phone)) { err.textContent = "Enter your 10-digit mobile number."; f.phone.focus(); return; }
+    if (d.email && !EMAIL.test(d.email)) { err.textContent = "Enter a valid email, or leave it empty."; f.email.focus(); return; }
+    if (d.address.length < 5) { err.textContent = "Enter your delivery address."; f.address.focus(); return; }
+    pending = d;
+    if (finishing) {
+      // already verified (signed in without an account): create it now
+      btn.disabled = true;
+      createProfile(d).then(enterApp).catch(function (e2) { err.textContent = sayError(e2); }).then(function () { btn.disabled = false; });
+      return;
+    }
+    loginPhone = d.phone;
+    askForCode(btn, "Sign up", err, "signup");
+  });
+  // Sign in: number, then the code
   phoneForm.addEventListener("submit", function (e) {
     e.preventDefault();
-    var err = $("#phoneErr"), btn = $("button", phoneForm), d = phoneForm.elements.phone.value.replace(/\D/g, "");
-    if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2);
+    var err = $("#phoneErr"), d = tenDigits(phoneForm.elements.phone.value);
     err.textContent = "";
     if (!/^[6-9]\d{9}$/.test(d)) { err.textContent = "Enter your 10-digit mobile number."; return; }
-    loginPhone = d;
-    btn.disabled = true; btn.textContent = "Sending…";
-    sendCode().then(function (how) {
-      if (how === "done") { autoLogin(); return; }
-      phoneForm.hidden = true; codeForm.hidden = false;
-      $("#codePhone").textContent = "+91 " + d.slice(0, 5) + " " + d.slice(5);
-      codeForm.elements.code.value = "";
-      codeForm.elements.code.focus();
-      startResend();
-    }).catch(function (e2) {
-      err.textContent = sayError(e2);
-    }).then(function () { btn.disabled = false; btn.textContent = "Send code"; });
+    loginPhone = d; pending = null;
+    askForCode($("button[type=submit]", phoneForm), "Send code", err, "signin");
   });
   codeForm.elements.code.addEventListener("input", function () {
     this.value = this.value.replace(/\D/g, "").slice(0, 6);
@@ -247,49 +313,74 @@
     var err = $("#codeErr"), btn = $('button[type="submit"]', codeForm), code = codeForm.elements.code.value;
     err.textContent = "";
     if (!/^\d{6}$/.test(code)) { err.textContent = "Enter the 6-digit code."; return; }
-    btn.disabled = true; btn.textContent = "Checking…";
+    if (loggingIn) return;
+    btn.disabled = true; btn.textContent = "Checking…"; loggingIn = true;
     Auth.confirm(code).then(function () {
       clearInterval(resendTimer);
       return afterLogin();
     }).catch(function (e2) {
       err.textContent = sayError(e2);
-    }).then(function () { btn.disabled = false; btn.textContent = "Verify and continue"; });
+    }).then(function () { loggingIn = false; btn.disabled = false; btn.textContent = "Verify and continue"; });
   });
-  $("#changePhone").addEventListener("click", function () { clearInterval(resendTimer); codeForm.hidden = true; phoneForm.hidden = false; phoneForm.elements.phone.focus(); });
+  $("#changePhone").addEventListener("click", function () {
+    clearInterval(resendTimer);
+    showAuth(authBack);
+    (authBack === "signup" ? signupForm.elements.phone : phoneForm.elements.phone).focus();
+  });
   $("#resendCode").addEventListener("click", function () {
     sendCode(true).then(function (how) { if (how === "done") { autoLogin(); return; } toast("A new code is on its way"); startResend(); }).catch(fail);
   });
+  $("#useOther").addEventListener("click", function () { Auth.signOut().then(showLogin, showLogin); });
   document.addEventListener("click", function (e) {
     if (!e.target.closest("[data-logout]")) return;
-    ask("Log out?", "You can log in again with your mobile number.", "Log out").then(function (yes) {
+    ask("Log out?", "You can sign in again with your mobile number.", "Log out").then(function (yes) {
       if (yes) Auth.signOut().then(showLogin, showLogin);
     });
   });
 
-  /* ---------- after login: find or create the customer record ---------- */
+  /* ---------- after the code: find the account, or create it ---------- */
   function afterLogin() {
     return rpc("app_link_account").then(function (list) {
       S.list = list || [];
-      if (!S.list.length) { showProfileSetup(); return; }
+      if (!S.list.length) {
+        if (pending) {
+          // new customer from Sign up
+          return createProfile(pending).then(enterApp).catch(function (e) {
+            showFinish(null); $("#signupErr").textContent = sayError(e);
+          });
+        }
+        showFinish(loginPhone ? "There is no account for +91 " + loginPhone + " yet. Fill in your details to sign up." : "Fill in your details to finish signing up.");
+        return;
+      }
+      if (pending) toast("You already have an account with this number. You are signed in.");
+      pending = null;
       var saved = null;
       try { saved = localStorage.getItem("kf_app_cid"); } catch (e) { /* ignore */ }
       S.cid = (S.list.filter(function (c) { return c.id === saved; })[0] || S.list[0]).id;
       return enterApp();
     });
   }
-  function showProfileSetup() { $("#profileErr").textContent = ""; screen("sProfile"); }
-  $("#profileForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var f = e.target.elements, err = $("#profileErr"), btn = $('button[type="submit"]', e.target);
-    err.textContent = "";
-    if (f.name.value.trim().length < 2) { err.textContent = "Enter your full name."; f.name.focus(); return; }
-    if (f.address.value.trim().length < 5) { err.textContent = "Enter your delivery address."; f.address.focus(); return; }
-    btn.disabled = true;
-    rpc("app_create_profile", { p_name: f.name.value, p_branch: f.branch.value, p_location: f.location.value, p_address: f.address.value })
-      .then(function (c) { S.list = [c]; S.cid = c.id; return enterApp(); })
-      .catch(function (e2) { err.textContent = sayError(e2); })
-      .then(function () { btn.disabled = false; });
-  });
+  // signed in (number verified) but no account yet: the sign-up form, number fixed
+  function showFinish(note) {
+    var keep = pending;
+    setSignupMode(true, note);
+    if (keep) {
+      var f = signupForm.elements;
+      f.name.value = keep.name; f.email.value = keep.email; f.address.value = keep.address; f.branch.value = keep.branch;
+    }
+    showAuth("signup");
+    if (note) $("#signupNote").hidden = false;
+    screen("sLogin");
+  }
+  function createProfile(d) {
+    var args = { p_name: d.name, p_branch: d.branch, p_location: null, p_address: d.address };
+    var withEmail = Object.assign({ p_email: d.email || null }, args);
+    return rpc("app_create_profile", withEmail).catch(function (e) {
+      // the database has not got the email version yet: sign up without the email
+      if (/PGRST202|Could not find the function/i.test(((e && e.code) || "") + ((e && e.message) || ""))) return rpc("app_create_profile", args);
+      throw e;
+    }).then(function (c) { pending = null; S.list = [c]; S.cid = c.id; });
+  }
 
   function enterApp() {
     try { localStorage.setItem("kf_app_cid", S.cid); } catch (e) { /* ignore */ }
@@ -351,39 +442,54 @@
     return { title: qtyText(h, o), tag: (d.paused && plan ? '<span class="tag tag--paused">Daily milk paused</span> ' : "") + (extra ? '<span class="tag tag--order">+ order</span>' : "") };
   }
   VIEWS.home = function () {
-    var t = today();
-    return rpc("app_days", { cid: S.cid, p_from: t, p_to: addDays(t, 6) }).then(function (days) {
-      var c = cust(), s = S.sum, d0 = days[0], d1 = days[1], n1 = dayLine(d1), n0 = dayLine(d0), ok = c.approved;
-      var first = c.name.split(" ")[0];
+    var t = today(), f = firstDay();
+    return Promise.all([
+      rpc("app_days", { cid: S.cid, p_from: t, p_to: addDays(t, 1) }),
+      rows(sb.from("orders").select("*").eq("customer_id", S.cid).gte("deliver_on", t).in("status", ["placed", "accepted"]).order("deliver_on").limit(3)),
+      rpc("app_statement", { cid: S.cid, p_from: monthStart(t), p_to: t })
+    ]).then(function (r) {
+      var days = r[0], orders = r[1], st = r[2], c = cust(), s = S.sum, ok = c.approved;
+      var d0 = days[0], d1 = days[1], n0 = dayLine(d0), n1 = dayLine(d1);
       var noPlan = days.every(function (d) { return !d.plan_half && !d.plan_one; });
-      var html = '<header class="top"><div class="top--row"><div><p>' + greeting() + ",</p><h1>" + esc(first) + '</h1></div>' +
+      var mL = st.days.reduce(function (a, d) { return a + litresOf(d.half, d.one); }, 0);
+      var mAmt = st.days.reduce(function (a, d) { return a + litresOf(d.half, d.one) * d.rate; }, 0);
+      var mPaid = st.payments.reduce(function (a, p) { return a + Number(p.amount); }, 0);
+
+      // greeting
+      var html = '<header class="top hello"><div class="top--row"><div style="min-width:0"><p>' + greeting() + ",</p><h1>" + esc(c.name) + '</h1><p class="hello__sub">Welcome to Kanveraw Farms</p></div>' +
         '<button class="bell" data-nav="notes" aria-label="Notifications">🔔<b id="bellCount"' + (s.unread ? "" : " hidden") + ">" + s.unread + "</b></button></div></header>" +
         '<div class="page stack">' + waitBanner();
-      html += '<div class="card next"><div class="next__head"><h3>Tomorrow</h3><small>' + dayName(d1.date) + "</small></div>" +
+
+      // order details
+      html += '<div class="section-title"><h2>Order details</h2><button class="link" data-go="orders">All orders</button></div>' +
+        '<div class="card next"><div class="next__head"><h3>Tomorrow</h3><small>' + dayName(d1.date) + "</small></div>" +
         '<div class="next__qty">' + esc(n1.title) + "</div><div>" + n1.tag + "</div>" +
-        '<p class="next__note">' + (s.first_day === d1.date ? "You can change tomorrow's milk until " + cutoffText() + " today." : "Changes for tomorrow are closed. You can still change from " + dayName(s.first_day) + ".") + "</p>" +
+        '<p class="next__note">' + (f === d1.date ? "You can change tomorrow's milk until " + cutoffText() + " today." : "Changes for tomorrow are closed. You can still change from " + dayName(f) + ".") + "</p>" +
+        '<div class="today-line"><span>Today · ' + esc(dayName(d0.date)) + "</span><b>" + esc(n0.title) + "</b> " + n0.tag + "</div>" +
         (ok ? '<div class="chips"><button class="chip" data-nav="plan">Change daily milk</button><button class="chip" data-nav="pause">Pause</button><button class="chip" data-nav="neworder">Order extra</button></div>' : "") + "</div>";
       if (ok && noPlan) html += '<button class="card next" data-nav="plan" style="text-align:left;font:inherit;cursor:pointer"><h3>🥛 Set your daily milk</h3><p class="muted small">Choose how many ½ L and 1 L packets you want every morning.</p></button>';
-      html += '<div class="card next"><div class="next__head"><h3>Today</h3><small>' + dayName(d0.date) + "</small></div><div class=\"next__qty\" style=\"font-size:1.25rem\">" + esc(n0.title) + "</div><div>" + n0.tag + "</div></div>";
-      html += '<div class="card money"><small>Balance to pay</small><b>' + money(Math.max(0, s.due)) + "</b>" +
+      if (orders.length) html += '<div class="list">' + orders.map(function (o) {
+        var stx = STATUS[o.status] || [o.status, ""];
+        return '<div class="item"><div><b>' + esc(qtyText(o.half_qty, o.one_qty)) + "</b><small>Extra order · " + esc(dayName(o.deliver_on)) + '</small></div><span class="tag tag--' + stx[1] + '">' + esc(stx[0]) + "</span></div>";
+      }).join("") + "</div>";
+
+      // bill details
+      html += '<div class="section-title"><h2>Bill details</h2><button class="link" data-go="bills">Full bill</button></div>' +
+        '<div class="card money"><small>Balance to pay</small><b>' + money(Math.max(0, s.due)) + "</b>" +
         (s.due < -0.009 ? '<p class="small" style="margin:-.4rem 0 .6rem">You have ' + money(-s.due) + " in advance.</p>" : "") +
+        '<div class="bill-mini"><div><small>' + esc(niceDate(t, { month: "long" })) + " milk</small><b>" + litres(mL) + "</b></div><div><small>Amount</small><b>" + money(mAmt) + "</b></div><div><small>Paid</small><b>" + money(mPaid) + "</b></div></div>" +
         '<div class="chips"><button class="btn btn--lime btn--sm" data-go="bills">View bill</button>' + (s.upi_id && s.due > 0.009 ? '<button class="btn btn--sm" data-upi>Pay by UPI</button>' : "") + "</div></div>";
-      html += '<div class="actions">' +
-        '<button class="act" data-nav="plan"' + (ok ? "" : " disabled") + "><span>🥛</span>Daily milk</button>" +
-        '<button class="act" data-nav="pause"' + (ok ? "" : " disabled") + "><span>⏸️</span>Pause</button>" +
-        '<button class="act" data-nav="neworder"' + (ok ? "" : " disabled") + "><span>🛒</span>Order</button>" +
-        '<a class="act" href="tel:+91' + esc(s.support_phone) + '"><span>📞</span>Call us</a></div>';
-      html += '<div class="section-title"><h2>This week</h2><button class="link" data-go="calendar">Calendar</button></div><div class="week">' +
-        days.map(function (d) {
-          var l = dayLine(d), cls = d.got ? " is-got" : d.paused && !d.extra_half && !d.extra_one ? " is-paused" : "";
-          var lit = d.got ? litres(litresOf(d.half, d.one)) : l.title === "Paused" ? "Paused" : l.title === "No milk" ? "—" : litres(litresOf((d.paused ? 0 : d.plan_half) + d.extra_half, (d.paused ? 0 : d.plan_one) + d.extra_one));
-          return '<button class="wd' + cls + (d.date === t ? " is-today" : "") + '" data-day="' + d.date + '"><span>' + niceDate(d.date, { weekday: "short" }) + "</span><b>" + parseISO(d.date).getDate() + "</b><i>" + esc(lit) + "</i></button>";
-        }).join("") + "</div>";
-      html += '<div class="section-title"><h2>Our products</h2><a href="#" data-ext="site">Website</a></div><div class="products">' +
+
+      // products, as on the website
+      html += '<div class="section-title"><h2>Products available</h2><a href="#" data-ext="site">Website</a></div><div class="products">' +
         PRODUCTS.map(function (p) {
-          return '<div class="prod"><img src="../assets/img/products/' + p.img + '.webp" alt="" loading="lazy" /><div><b>' + esc(p.name) + "</b><small>" +
-            esc(p.milk ? "Your rate " + money(s.rate) + " / L" : p.price) + '</small><br><a href="#" data-ext="' + esc(waLink("Hi Kanveraw Farms, I would like to order " + p.name + ".")) + '" class="small">Ask on WhatsApp</a></div></div>';
-        }).join("") + "</div>";
+          return '<article class="prod"><div class="prod__media" style="--bg:' + p.bg + '">' + (p.tag ? '<span class="prod__tag' + (p.red ? " is-red" : "") + '">' + esc(p.tag) + "</span>" : "") +
+            '<img src="../assets/img/products/' + p.img + '.webp" alt="' + esc(p.name) + '" loading="lazy" /></div><div class="prod__body"><h3>' + esc(p.name) + "</h3><p>" + esc(p.desc) + "</p>" +
+            '<div class="prod__foot"><span class="price">' + esc(p.milk ? money(s.rate) + " / L" : p.price) + "</span>" +
+            (p.milk && ok ? '<button class="btn btn--lime btn--xs" data-nav="neworder">Order</button>' : '<a href="#" class="btn btn--lime btn--xs" data-ext="' + esc(waLink("Hi Kanveraw Farms, I would like to order " + p.name + ".")) + '">Order</a>') +
+            "</div></div></article>";
+        }).join("") + '</div><p class="muted tiny">Prices may change with the season. Milk shows your own rate. Other products: order on WhatsApp or at the outlet.</p>';
+      html += '<a class="btn btn--block" href="tel:+91' + esc(s.support_phone) + '">📞 Call Kanveraw Farms</a>';
       S.homeDays = days;
       return html + "</div>";
     });
@@ -762,6 +868,7 @@
     }).join("") + "</div>" : "";
     return header("Account") + '<div class="page stack">' + waitBanner() +
       '<div class="card profile-card"><div class="avatar">' + esc(c.name.charAt(0).toUpperCase()) + '</div><div style="min-width:0"><h2>' + esc(c.name) + '</h2><p class="muted small">+91 ' + esc(c.phone) + "</p>" +
+      (c.email ? '<p class="muted small">' + esc(c.email) + "</p>" : "") +
       '<p class="muted small">' + esc([c.location, c.address].filter(Boolean).join(", ") || "No address") + "</p></div></div>" +
       '<div class="stats"><div class="stat"><small>Your milk rate</small><b>' + money(s.rate) + '/L</b></div><div class="stat"><small>Outlet</small><b style="font-size:1rem">' + esc(OUTLETS[c.branch] || c.branch) + "</b></div></div>" +
       others +
@@ -860,12 +967,14 @@
   /* ---------- start ---------- */
   if (!Auth) {
     showLogin();
-    $("#phoneErr").textContent = "Login is being set up. Please try again later.";
-    $("button", phoneForm).disabled = true;
+    $(".welcome__hint").textContent = "Login is being set up. Please try again later.";
+    $$("[data-auth=signup], [data-auth=signin]", $("#welcome")).forEach(function (b) { b.disabled = true; });
     return;
   }
+  // signed in earlier (until they log out): straight to the home screen
   Auth.ready().then(function (user) {
     if (!user) { showLogin(); return; }
+    loginPhone = tenDigits(user.phoneNumber);
     return afterLogin();
   }).catch(function (e) {
     console.error(e);

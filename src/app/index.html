@@ -19,20 +19,50 @@
     <div class="spinner" aria-label="Loading"></div>
   </section>
 
-  <!-- Login: phone number, then the SMS code -->
+  <!-- Welcome, sign up, sign in (phone + SMS code) -->
   <section class="screen screen--auth" id="sLogin">
     <div class="auth">
-      <img src="../assets/img/logo-farms.png" alt="Kanveraw Farms" class="auth__logo" />
-      <h1>Fresh buffalo milk<br />at your door</h1>
-      <p class="muted">Log in with your mobile number. We'll send you a code by SMS (standard SMS rates may apply).</p>
-      <form id="phoneForm" class="card stack" novalidate>
+      <div class="brand" id="brand">
+        <img src="../assets/img/logo-farms.png" alt="Kanveraw Farms" class="auth__logo" />
+        <p class="estd">ESTD 2022</p>
+        <h1 class="tagline">FRESH BUFFALO MILK<br />AT YOUR DOORSTEP</h1>
+      </div>
+
+      <div class="welcome stack" id="welcome">
+        <button class="btn btn--lime btn--block btn--big" type="button" data-auth="signup">Sign up</button>
+        <button class="btn btn--block btn--big" type="button" data-auth="signin">Sign in</button>
+        <p class="tiny welcome__hint">New to Kanveraw Farms? Sign up. Already have an account? Sign in.</p>
+      </div>
+
+      <form id="signupForm" class="card stack" novalidate hidden>
+        <div class="form-head"><button type="button" class="back back--dark" data-auth="welcome" aria-label="Back">←</button><h2 id="signupTitle">Create your account</h2></div>
+        <p class="banner banner--info small" id="signupNote" hidden></p>
+        <label><span>Full name <span class="req">*</span></span><input type="text" name="name" maxlength="60" autocomplete="name" placeholder="e.g. Anil Kumar" /></label>
+        <label><span>Mobile number <span class="req">*</span></span>
+          <div class="phone-in"><span>+91</span><input type="tel" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit number" /></div>
+        </label>
+        <label><span>Email <span class="opt">(optional)</span></span><input type="email" name="email" maxlength="120" autocomplete="email" placeholder="you@example.com" /></label>
+        <label><span>Delivery address <span class="req">*</span></span><textarea name="address" rows="3" maxlength="300" autocomplete="street-address" placeholder="House no., street, colony, landmark"></textarea></label>
+        <fieldset class="outlets"><legend>Nearest outlet <span class="req">*</span></legend>
+          <label class="outlet"><input type="radio" name="branch" value="padmashali" checked /><span><b>Padmashali Township</b><small>Sai Priya Colony, Kapra</small></span></label>
+          <label class="outlet"><input type="radio" name="branch" value="asrao" /><span><b>A.S. Rao Nagar</b><small>Secunderabad</small></span></label>
+        </fieldset>
+        <p class="err" id="signupErr" role="alert"></p>
+        <button class="btn btn--dark btn--block" type="submit" id="signupBtn">Sign up</button>
+        <p class="small center" id="signupSwitch">Already have an account? <button type="button" class="link" data-auth="signin">Sign in</button></p>
+        <p class="small center" id="signupOut" hidden><button type="button" class="link" id="useOther">Use another number</button></p>
+      </form>
+
+      <form id="phoneForm" class="card stack" novalidate hidden>
+        <div class="form-head"><button type="button" class="back back--dark" data-auth="welcome" aria-label="Back">←</button><h2>Sign in</h2></div>
         <label>Mobile number
           <div class="phone-in"><span>+91</span><input type="tel" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit number" /></div>
         </label>
         <p class="err" id="phoneErr" role="alert"></p>
         <button class="btn btn--dark btn--block" type="submit">Send code</button>
-        <div id="recaptchaBox"></div>
+        <p class="small center">New here? <button type="button" class="link" data-auth="signup">Sign up</button></p>
       </form>
+
       <form id="codeForm" class="card stack" novalidate hidden>
         <p>Enter the 6-digit code sent to <b id="codePhone"></b></p>
         <input type="text" name="code" class="code-in" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" aria-label="SMS code" />
@@ -43,26 +73,9 @@
           <button type="button" class="link" id="resendCode" disabled>Resend code</button>
         </div>
       </form>
-      <p class="tiny muted">By continuing you agree to our <a href="#" data-ext="privacy">Privacy Policy</a>.</p>
+      <div id="recaptchaBox"></div>
+      <p class="tiny muted legal">By continuing you agree to our <a href="#" data-ext="privacy">Privacy Policy</a>.</p>
     </div>
-  </section>
-
-  <!-- First time: profile -->
-  <section class="screen" id="sProfile">
-    <header class="top"><h1>Your details</h1><p>Tell us where to deliver.</p></header>
-    <form id="profileForm" class="page stack" novalidate>
-      <label>Full name<input type="text" name="name" maxlength="60" autocomplete="name" placeholder="e.g. Anil Kumar" /></label>
-      <fieldset class="outlets"><legend>Nearest outlet</legend>
-        <label class="outlet"><input type="radio" name="branch" value="padmashali" checked /><span><b>Padmashali Township</b><small>Sai Priya Colony, Kapra</small></span></label>
-        <label class="outlet"><input type="radio" name="branch" value="asrao" /><span><b>A.S. Rao Nagar</b><small>Secunderabad</small></span></label>
-      </fieldset>
-      <label>Area / colony<input type="text" name="location" maxlength="80" placeholder="e.g. Sai Priya Colony" /></label>
-      <label>Full delivery address<textarea name="address" rows="3" maxlength="300" placeholder="House no., street, landmark"></textarea></label>
-      <p class="muted small">We deliver within 5 km of our outlets. We will call you if we cannot reach your address.</p>
-      <p class="err" id="profileErr" role="alert"></p>
-      <button class="btn btn--dark btn--block" type="submit">Save and continue</button>
-      <button class="btn btn--ghost btn--block" type="button" data-logout>Log out</button>
-    </form>
   </section>
 
   <!-- Main app -->
