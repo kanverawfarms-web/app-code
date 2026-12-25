@@ -250,3 +250,5 @@ legend { font-size: .88rem; font-weight: 700; color: var(--green-ink); margin-bo
 .auth.is-form .legal { color: var(--muted); }
 .prod__foot { flex-wrap: wrap; }
 .price { white-space: nowrap; font-size: .9rem; }
+.by-us { color: #7A5300 !important; font-weight: 600; }
+.money .reported { color: var(--lime); margin: -.3rem 0 .7rem; }

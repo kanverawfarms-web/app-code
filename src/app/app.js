@@ -478,7 +478,8 @@
         '<div class="card money"><small>Balance to pay</small><b>' + money(Math.max(0, s.due)) + "</b>" +
         (s.due < -0.009 ? '<p class="small" style="margin:-.4rem 0 .6rem">You have ' + money(-s.due) + " in advance.</p>" : "") +
         '<div class="bill-mini"><div><small>' + esc(niceDate(t, { month: "long" })) + " milk</small><b>" + litres(mL) + "</b></div><div><small>Amount</small><b>" + money(mAmt) + "</b></div><div><small>Paid</small><b>" + money(mPaid) + "</b></div></div>" +
-        '<div class="chips"><button class="btn btn--lime btn--sm" data-go="bills">View bill</button>' + (s.upi_id && s.due > 0.009 ? '<button class="btn btn--sm" data-upi>Pay by UPI</button>' : "") + "</div></div>";
+        (s.reported > 0 ? '<p class="small reported">⏳ ' + money(s.reported) + " you reported paying is waiting for confirmation.</p>" : "") +
+        '<div class="chips"><button class="btn btn--lime btn--sm" data-go="bills">View bill</button>' + (s.upi_id && s.due > 0.009 ? '<button class="btn btn--sm" data-upi>Pay by UPI</button>' : "") + '<button class="btn btn--sm" data-paid>I have paid</button></div></div>';
 
       // products, as on the website
       html += '<div class="section-title"><h2>Products available</h2><a href="#" data-ext="site">Website</a></div><div class="products">' +
@@ -502,7 +503,7 @@
   function payUpi() {
     var s = S.sum;
     openExternal("upi://pay?pa=" + encodeURIComponent(s.upi_id) + "&pn=" + encodeURIComponent("Kanveraw Farms") + "&am=" + Math.max(0, s.due).toFixed(2) + "&cu=INR&tn=" + encodeURIComponent("Milk bill " + cust().name));
-    toast("After paying, tell us on WhatsApp or at the outlet so we can record it.");
+    toast("After paying, tap \"I have paid\" so we can confirm it.");
   }
 
   // shared click handling for all views
@@ -562,14 +563,14 @@
     return '<div class="chips">' + list.map(function (x) { return '<button type="button" class="chip" data-date="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>";
   }
   VIEWS.plan = function () {
-    return rows(sb.from("daily_plans").select("effective_from, half_qty, one_qty").eq("customer_id", S.cid).order("effective_from")).then(function (list) {
+    return rows(sb.from("daily_plans").select("effective_from, half_qty, one_qty, changed_by").eq("customer_id", S.cid).order("effective_from")).then(function (list) {
       var t = today(), cur = null, later = [];
       list.forEach(function (p) { if (p.effective_from <= t) cur = p; else later.push(p); });
       var base = later.length ? later[later.length - 1] : cur || { half_qty: 0, one_qty: 1 };
       var now = cur && cur.half_qty + cur.one_qty ? qtyText(cur.half_qty, cur.one_qty) + " every day" : "No daily milk";
       var html = header("Daily milk", "Delivered every morning", true) + '<form class="page stack" id="planForm" novalidate>' +
         '<div class="card"><small class="muted">Now</small><h2>' + esc(now) + "</h2>" +
-        later.map(function (p) { return '<p class="small" style="margin-top:.4rem"><span class="tag">From ' + esc(dayName(p.effective_from)) + "</span> " + esc(p.half_qty + p.one_qty ? qtyText(p.half_qty, p.one_qty) : "Stopped") + "</p>"; }).join("") + "</div>" +
+        later.map(function (p) { return '<p class="small" style="margin-top:.4rem"><span class="tag">From ' + esc(dayName(p.effective_from)) + "</span> " + esc(p.half_qty + p.one_qty ? qtyText(p.half_qty, p.one_qty) : "Stopped") + (p.changed_by === "admin" ? ' <small class="by-us">· set by Kanveraw Farms</small>' : "") + "</p>"; }).join("") + "</div>" +
         '<div class="qty"><div><small>½ litre packets</small>' + stepper("half", base.half_qty) + "</div><div><small>1 litre packets</small>" + stepper("one", base.one_qty) + "</div></div>" +
         '<p class="est" id="planEst"></p>' +
         '<label>Starting from<input type="date" name="from" min="' + firstDay() + '" max="' + addDays(t, 60) + '" value="' + firstDay() + '" /></label>' + dateChips("plan") +
@@ -618,7 +619,7 @@
 
   /* ---------- PAUSE ---------- */
   VIEWS.pause = function () {
-    return rows(sb.from("pauses").select("id, from_date, to_date").eq("customer_id", S.cid).gte("to_date", today()).order("from_date")).then(function (list) {
+    return rows(sb.from("pauses").select("id, from_date, to_date, changed_by").eq("customer_id", S.cid).gte("to_date", today()).order("from_date")).then(function (list) {
       var f = firstDay();
       return header("Pause milk", "Going away? Pause your daily milk.", true) + '<form class="page stack" id="pauseForm" novalidate>' +
         '<div class="card stack"><div class="qty" style="gap:.6rem"><label>First day<input type="date" name="from" min="' + f + '" value="' + f + '" /></label>' +
@@ -628,9 +629,9 @@
         '<button class="btn btn--dark btn--block" type="submit">Pause milk</button></div>' +
         '<h2>Planned pauses</h2><div class="list">' +
         (list.map(function (p) {
-          var canEnd = p.to_date >= f;
+          var byUs = p.changed_by === "admin", canEnd = p.to_date >= f && !byUs;
           return '<div class="item"><div><b>' + esc(dayName(p.from_date)) + (p.to_date > p.from_date ? " – " + esc(dayName(p.to_date)) : "") + "</b><small>" +
-            (p.from_date <= today() ? "Paused now" : "Coming up") + "</small></div>" + (canEnd ? '<button type="button" class="btn btn--sm" data-resume="' + p.id + '">Resume</button>' : "") + "</div>";
+            (p.from_date <= today() ? "Paused now" : "Coming up") + "</small>" + (byUs ? '<small class="by-us">Set by Kanveraw Farms · call us to change</small>' : "") + "</div>" + (canEnd ? '<button type="button" class="btn btn--sm" data-resume="' + p.id + '">Resume</button>' : "") + "</div>";
         }).join("") || '<p class="empty">No pauses planned.</p>') + "</div></form>";
     });
   };
@@ -667,9 +668,9 @@
         '<button class="btn btn--dark btn--block" data-nav="neworder"' + (cust().approved ? "" : " disabled") + ">＋ New order</button>" +
         '<div class="list">' + (list.map(function (o) {
           var st = STATUS[o.status] || [o.status, ""];
-          var canCancel = (o.status === "placed" || o.status === "accepted") && o.deliver_on >= f;
+          var canCancel = (o.status === "placed" || o.status === "accepted") && o.deliver_on >= f && !o.changed_by_admin;
           return '<div class="item"><div><b>' + esc(qtyText(o.half_qty, o.one_qty)) + "</b><small>" + esc(dayName(o.deliver_on)) + " · " + litres(litresOf(o.half_qty, o.one_qty)) + "</small>" +
-            '<span class="tag tag--' + st[1] + '">' + esc(st[0]) + "</span>" + (o.reason ? '<small>' + esc(o.reason) + "</small>" : "") + (o.note ? "<small>Note: " + esc(o.note) + "</small>" : "") + "</div>" +
+            '<span class="tag tag--' + st[1] + '">' + esc(st[0]) + "</span>" + (o.reason ? '<small>' + esc(o.reason) + "</small>" : "") + (o.note ? "<small>Note: " + esc(o.note) + "</small>" : "") + (o.changed_by_admin ? '<small class="by-us">Changed by Kanveraw Farms · call us to change</small>' : "") + "</div>" +
             (canCancel ? '<button class="btn btn--sm" data-cancel="' + o.id + '">Cancel</button>' : "") + "</div>";
         }).join("") || '<p class="empty">No orders yet. Your daily milk comes without ordering; use orders for extra milk on a day.</p>') + "</div></div>";
     });
@@ -745,8 +746,9 @@
     if (k === "last") { from = addMonths(t, -1); to = monthEnd(from); }
     else if (/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(k)) { from = k.slice(0, 10); to = k.slice(11); }
     else { k = "month"; from = monthStart(t); to = t; }
-    return Promise.all([rpc("app_statement", { cid: S.cid, p_from: from, p_to: to }), loadSummary()]).then(function (r) {
-      var st = r[0], s = r[1];
+    return Promise.all([rpc("app_statement", { cid: S.cid, p_from: from, p_to: to }), loadSummary(),
+      rows(sb.from("payment_reports").select("*").eq("customer_id", S.cid).order("created_at", { ascending: false }).limit(10)).catch(function () { return []; })]).then(function (r) {
+      var st = r[0], s = r[1], reports = r[2];
       var milkL = st.days.reduce(function (a, d) { return a + litresOf(d.half, d.one); }, 0);
       var milk = st.days.reduce(function (a, d) { return a + litresOf(d.half, d.one) * d.rate; }, 0);
       var paid = st.payments.reduce(function (a, p) { return a + Number(p.amount); }, 0);
@@ -757,7 +759,7 @@
         '<div class="stats"><div class="stat"><small>Balance from before</small><b>' + money(st.before) + '</b></div><div class="stat"><small>Milk (' + litres(milkL) + ')</small><b>' + money(milk) + '</b></div>' +
         '<div class="stat"><small>Paid</small><b>' + money(paid) + '</b></div><div class="stat stat--green"><small>' + (close < -0.009 ? "Advance" : "Balance to pay") + "</small><b>" + money(Math.abs(close) < 0.009 ? 0 : Math.abs(close)) + "</b></div></div>" +
         (Math.abs(close - s.due) > 0.009 ? '<p class="banner banner--info">Balance today, including everything so far: <b>' + money(s.due) + "</b></p>" : "") +
-        '<div class="chips"><button class="btn btn--dark btn--sm" id="billPdf">⬇ Download PDF</button><button class="btn btn--lime btn--sm" id="billShare">Share</button>' + (s.upi_id && s.due > 0.009 ? '<button class="btn btn--sm" data-upi>Pay by UPI</button>' : "") + "</div>" +
+        '<div class="chips"><button class="btn btn--dark btn--sm" id="billPdf">⬇ Download PDF</button><button class="btn btn--lime btn--sm" id="billShare">Share</button>' + (s.upi_id && s.due > 0.009 ? '<button class="btn btn--sm" data-upi>Pay by UPI</button>' : "") + '<button class="btn btn--sm" data-paid>I have paid</button></div>' +
         '<h2>Milk</h2><div class="tbl-wrap"><table class="table"><thead><tr><th>Date</th><th>Milk</th><th class="r">Amount</th></tr></thead><tbody>' +
         (st.days.map(function (d) { var l = litresOf(d.half, d.one); return "<tr><td>" + esc(dayName(d.date)) + "</td><td>" + litres(l) + '<br><small class="muted">' + esc(qtyText(d.half, d.one)) + '</small></td><td class="r">' + money(l * d.rate) + "</td></tr>"; }).join("") ||
           '<tr><td colspan="3" class="empty">No milk in these dates.</td></tr>') +
@@ -765,9 +767,45 @@
       if (st.payments.length) html += '<h2>Payments</h2><div class="list">' + st.payments.map(function (p) {
         return '<div class="item"><div><b>' + money(p.amount) + "</b><small>" + esc(dayName(p.date)) + " · " + (p.mode === "upi" ? "UPI" : "Cash") + "</small></div><span class=\"tag tag--done\">Received</span></div>";
       }).join("") + "</div>";
-      return html + '<p class="muted small">Pay by cash or UPI at the outlet or to our delivery staff. Payments appear here once recorded.</p></div>';
+      if (reports.length) html += '<h2>Payments you reported</h2><div class="list">' + reports.map(function (x) {
+        var stx = PAY_STATUS[x.status] || [x.status, ""];
+        return '<div class="item"><div><b>' + money(x.amount) + "</b><small>" + esc(dayName(x.paid_on)) + " · " + (x.mode === "upi" ? "UPI" : "Cash") + (x.reference ? " · ref " + esc(x.reference) : "") + "</small>" +
+          '<span class="tag tag--' + stx[1] + '">' + esc(stx[0]) + "</span>" + (x.reason ? "<small>" + esc(x.reason) + "</small>" : "") + "</div>" +
+          (x.status === "waiting" ? '<button class="btn btn--sm" data-unpaid="' + x.id + '">Withdraw</button>' : "") + "</div>";
+      }).join("") + "</div>";
+      return html + '<p class="muted small">Pay by cash or UPI at the outlet, to our delivery staff, or by UPI. Then tap "I have paid": your bill changes once Kanveraw Farms confirms it.</p></div>';
     });
   };
+  var PAY_STATUS = { waiting: ["Waiting for confirmation", "wait"], confirmed: ["Confirmed", "done"], rejected: ["Not confirmed", "no"], cancelled: ["Withdrawn", "paused"] };
+  // "I have paid": Kanveraw Farms confirms it, then it is on the bill
+  function reportPaid() {
+    var s = S.sum, t = today();
+    var card = openSheet('<h2>I have paid</h2><p class="muted small">Tell us about a payment. Your bill changes once Kanveraw Farms confirms it.</p>' +
+      '<form id="paidForm" class="stack" novalidate><label>Amount (₹)<input type="number" name="amount" inputmode="decimal" min="1" step="0.01" value="' + (s.due > 0.009 ? Math.round(s.due * 100) / 100 : "") + '" /></label>' +
+      '<div class="qty" style="gap:.6rem"><label>Paid on<input type="date" name="date" max="' + t + '" min="' + addDays(t, -60) + '" value="' + t + '" /></label>' +
+      '<label>How<select name="mode"><option value="upi">UPI</option><option value="cash">Cash</option></select></label></div>' +
+      '<label>UPI reference (optional)<input type="text" name="ref" maxlength="100" placeholder="e.g. last 6 digits of the UPI ref" /></label>' +
+      '<p class="err" id="paidErr" role="alert"></p><div class="sheet__btns"><button type="button" class="btn" data-close>Back</button><button type="submit" class="btn btn--dark">Send</button></div></form>');
+    var f = $("#paidForm", card);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var amt = Math.round(parseFloat(f.elements.amount.value) * 100) / 100, err = $("#paidErr", card), btn = $('button[type="submit"]', f);
+      err.textContent = "";
+      if (!(amt > 0)) { err.textContent = "Enter the amount you paid."; return; }
+      if (!f.elements.date.value) { err.textContent = "Choose the date you paid."; return; }
+      btn.disabled = true;
+      rpc("app_report_payment", { cid: S.cid, p_amount: amt, p_mode: f.elements.mode.value, p_date: f.elements.date.value, p_ref: f.elements.ref.value })
+        .then(function () { closeSheet(); toast("Thanks! We'll confirm " + money(amt) + " soon."); return loadSummary(); }).then(route)
+        .catch(function (e2) { err.textContent = sayError(e2); btn.disabled = false; });
+    });
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-paid]")) { reportPaid(); return; }
+    var u = e.target.closest("[data-unpaid]");
+    if (u) ask("Withdraw this payment?", "Use this if you reported it by mistake.", "Withdraw", true).then(function (yes) {
+      if (yes) rpc("app_cancel_payment_report", { p_id: Number(u.dataset.unpaid) }).then(function () { toast("Withdrawn"); return loadSummary(); }).then(route).catch(fail);
+    });
+  });
   WIRE.bills = function (v) {
     $("#billCustom", v).addEventListener("click", function () {
       var b = S.bill, card = openSheet('<h2>Choose dates</h2><div class="qty" style="gap:.6rem"><label>From<input type="date" id="bFrom" value="' + b.from + '" /></label><label>To<input type="date" id="bTo" value="' + b.to + '" /></label></div>' +
@@ -938,7 +976,7 @@
   function startLive() {
     stopLive();
     var f = "customer_id=eq." + S.cid, ch = sb.channel("customer-" + S.cid);
-    ["deliveries", "payments", "orders", "pauses", "daily_plans"].forEach(function (t) {
+    ["deliveries", "payments", "orders", "pauses", "daily_plans", "payment_reports"].forEach(function (t) {
       ch.on("postgres_changes", { event: "*", schema: "public", table: t, filter: f }, refreshSoon);
     });
     ch.on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: f }, function (p) {
