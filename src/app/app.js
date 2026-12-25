@@ -940,6 +940,7 @@
     return header("Edit profile", null, true) + '<form class="page stack" id="editForm" novalidate>' +
       '<label>Full name<input type="text" name="name" maxlength="60" value="' + esc(c.name) + '" /></label>' +
       '<label>Mobile number<input type="text" value="+91 ' + esc(c.phone) + '" disabled /></label>' +
+      '<label>Email (optional)<input type="email" name="email" maxlength="120" value="' + esc(c.email || "") + '" placeholder="For your monthly bill by email" /></label>' +
       '<label>Area / colony<input type="text" name="location" maxlength="80" value="' + esc(c.location || "") + '" /></label>' +
       '<label>Full delivery address<textarea name="address" rows="3" maxlength="300">' + esc(c.address || "") + "</textarea></label>" +
       '<p class="muted small">To change your outlet or mobile number, please call us.</p>' +
@@ -951,8 +952,15 @@
       e.preventDefault();
       var btn = $('button[type="submit"]', f);
       if (f.elements.name.value.trim().length < 2) { toast("Enter your full name.", true); return; }
+      var em = f.elements.email.value.trim();
+      if (em && !EMAIL.test(em)) { toast("Enter a valid email, or leave it empty.", true); return; }
       btn.disabled = true;
-      rpc("app_update_profile", { cid: S.cid, p_name: f.elements.name.value, p_location: f.elements.location.value, p_address: f.elements.address.value })
+      var args = { cid: S.cid, p_name: f.elements.name.value, p_location: f.elements.location.value, p_address: f.elements.address.value };
+      rpc("app_update_profile", Object.assign({ p_email: em }, args)).catch(function (e2) {
+        // the database has not got the email version yet: save the rest
+        if (/PGRST202|Could not find the function/i.test(((e2 && e2.code) || "") + ((e2 && e2.message) || ""))) return rpc("app_update_profile", args);
+        throw e2;
+      })
         .then(function () { return loadSummary(); }).then(function () { toast("Profile saved"); history.back(); })
         .catch(fail).then(function () { btn.disabled = false; });
     });
