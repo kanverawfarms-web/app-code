@@ -192,7 +192,10 @@
   var signupForm = $("#signupForm"), phoneForm = $("#phoneForm"), codeForm = $("#codeForm");
   var loginPhone = "", pending = null, finishing = false, resendTimer;
   var authBack = "welcome"; // where "Change number" goes back to
+  var authView = "welcome";
   function showAuth(view) {
+    authView = view;
+    $("#authBackBtn").hidden = view === "welcome" || (view === "signup" && finishing);
     $("#welcome").hidden = view !== "welcome";
     signupForm.hidden = view !== "signup";
     phoneForm.hidden = view !== "signin";
@@ -210,7 +213,7 @@
     $("#signupBtn").textContent = finish ? "Create account" : "Sign up";
     $("#signupNote").hidden = !note; $("#signupNote").textContent = note || "";
     $("#signupSwitch").hidden = finish; $("#signupOut").hidden = !finish;
-    $('[data-auth="welcome"]', signupForm).hidden = finish;
+    $("#authBackBtn").hidden = authView === "welcome" || (authView === "signup" && finish);
   }
   function showLogin() {
     stopLive();
@@ -322,6 +325,14 @@
       err.textContent = sayError(e2);
     }).then(function () { loggingIn = false; btn.disabled = false; btn.textContent = "Verify and continue"; });
   });
+  // Back one step: SMS code -> the form it came from -> welcome. False when there is nowhere to go.
+  function authGoBack() {
+    if (authView === "welcome" || (authView === "signup" && finishing)) return false;
+    if (authView === "code") { clearInterval(resendTimer); showAuth(authBack); }
+    else showAuth("welcome");
+    return true;
+  }
+  $("#authBackBtn").addEventListener("click", authGoBack);
   $("#changePhone").addEventListener("click", function () {
     clearInterval(resendTimer);
     showAuth(authBack);
@@ -1005,6 +1016,7 @@
       var v = (location.hash || "#home").slice(1).split("/")[0];
       if ($("#sMain").classList.contains("is-on") && TAB_OF[v] && TAB_OF[v] !== v) history.back();
       else if ($("#sMain").classList.contains("is-on") && v !== "home") go("home", true);
+      else if ($("#sLogin").classList.contains("is-on") && authGoBack()) return;
       else App.exitApp();
     });
     App.addListener("appStateChange", function (st) { if (st.isActive && S.cid) refreshSoon(); });

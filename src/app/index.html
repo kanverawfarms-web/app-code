@@ -22,6 +22,7 @@
   <!-- Welcome, sign up, sign in (phone + SMS code) -->
   <section class="screen screen--auth" id="sLogin">
     <div class="auth">
+      <button type="button" class="auth-back" id="authBackBtn" hidden aria-label="Go back"><span aria-hidden="true">←</span> Back</button>
       <div class="brand" id="brand">
         <img src="../assets/img/logo-farms.png" alt="Kanveraw Farms" class="auth__logo" />
         <p class="estd">ESTD 2022</p>
@@ -35,7 +36,7 @@
       </div>
 
       <form id="signupForm" class="card stack" novalidate hidden>
-        <div class="form-head"><button type="button" class="back back--dark" data-auth="welcome" aria-label="Back">←</button><h2 id="signupTitle">Create your account</h2></div>
+        <h2 id="signupTitle">Create your account</h2>
         <p class="banner banner--info small" id="signupNote" hidden></p>
         <label><span>Full name <span class="req">*</span></span><input type="text" name="name" maxlength="60" autocomplete="name" placeholder="e.g. Anil Kumar" /></label>
         <label><span>Mobile number <span class="req">*</span></span>
@@ -54,7 +55,7 @@
       </form>
 
       <form id="phoneForm" class="card stack" novalidate hidden>
-        <div class="form-head"><button type="button" class="back back--dark" data-auth="welcome" aria-label="Back">←</button><h2>Sign in</h2></div>
+        <h2>Sign in</h2>
         <label>Mobile number
           <div class="phone-in"><span>+91</span><input type="tel" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit number" /></div>
         </label>

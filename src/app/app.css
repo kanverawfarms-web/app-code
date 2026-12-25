@@ -66,7 +66,7 @@ legend { font-size: .88rem; font-weight: 700; color: var(--green-ink); margin-bo
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .screen--auth { background: linear-gradient(180deg, var(--green) 0, var(--green) 42%, var(--cream) 42%); }
-.auth { max-width: 440px; margin: 0 auto; padding: calc(var(--st) + 2rem) 1.2rem calc(var(--sb) + 2rem); display: grid; gap: 1rem; text-align: center; }
+.auth { position: relative; max-width: 440px; margin: 0 auto; padding: calc(var(--st) + 2rem) 1.2rem calc(var(--sb) + 2rem); display: grid; gap: 1rem; text-align: center; }
 .auth__logo { width: 120px; margin: 0 auto; }
 .auth h1 { color: var(--white); font-size: 2rem; }
 /* welcome */
@@ -85,8 +85,10 @@ legend { font-size: .88rem; font-weight: 700; color: var(--green-ink); margin-bo
 .auth.is-form .auth__logo { width: 96px; padding: 6px; }
 .auth.is-form .tagline { font-size: 1.15rem; }
 .auth.is-form .estd { font-size: .72rem; }
-.form-head { display: flex; align-items: center; gap: .6rem; }
-.back--dark { background: var(--cream); color: var(--green-ink); border: 0; width: 38px; height: 38px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; flex: none; }
+.auth-back { position: absolute; top: calc(var(--st) + .7rem); left: .8rem; z-index: 5; display: inline-flex; align-items: center; gap: .35rem; background: rgba(255,255,255,.16); color: var(--white); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: .5rem .95rem .5rem .75rem; font: inherit; font-weight: 600; font-size: .95rem; cursor: pointer; }
+.auth-back span { font-size: 1.2rem; line-height: 1; }
+.auth-back:active { background: rgba(255,255,255,.28); }
+.auth-back[hidden] { display: none; }
 .req { color: var(--red); } .opt { color: var(--muted); font-weight: 400; }
 .center { text-align: center; }
 .legal { margin-top: .5rem; }
